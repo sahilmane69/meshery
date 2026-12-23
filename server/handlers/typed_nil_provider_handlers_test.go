@@ -99,7 +99,7 @@ func TestTypedNilProviderHandlers(t *testing.T) {
 		{
 			name: "BulkUpdateEventStatus",
 			invoke: func(w http.ResponseWriter) {
-				h.BulkUpdateEventStatus(w, requestWithToken(http.MethodPatch, "/api/events/status", `{"statusIDs":["`+eventID+`"],"status":"read"}`), nil, user, provider)
+				h.BulkUpdateEventStatus(w, requestWithToken(http.MethodPatch, "/api/events/status", `{"ids":["`+eventID+`"],"status":"read"}`), nil, user, provider)
 			},
 		},
 		{
@@ -124,7 +124,7 @@ func TestTypedNilProviderHandlers(t *testing.T) {
 		{
 			name: "ClientEventHandler",
 			invoke: func(w http.ResponseWriter) {
-				h.ClientEventHandler(w, requestWithToken(http.MethodPost, "/api/events", `{}`), nil, user, provider)
+				h.ClientEventHandler(w, requestWithToken(http.MethodPost, "/api/events", `{"actedUpon":"`+eventID+`","action":"create","category":"system","severity":"informational"}`), nil, user, provider)
 			},
 		},
 	}
