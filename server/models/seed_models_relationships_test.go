@@ -118,11 +118,12 @@ func TestSeededKubernetesIngressRelationships(t *testing.T) {
 		"edge-non-binding-reference-ingress-ingressclass.json",
 		"edge-non-binding-reference-ingress-tls-secret.json",
 	}
+	wantVersion := filepath.Base(filepath.Dir(filepath.Clean(defDir)))
 	for _, name := range wantFiles {
 		t.Run(name, func(t *testing.T) {
 			seededRelationship := readRelationshipContract(t, filepath.Join(defDir, "relationships", name))
-			if got, want := relationshipModelVersion(t, seededRelationship), "v1.38.0"; got != want {
-				t.Fatalf("seeded Kubernetes relationship model version = %q, want %q", got, want)
+			if got := relationshipModelVersion(t, seededRelationship); got != wantVersion {
+				t.Fatalf("seeded Kubernetes relationship model version = %q, want %q", got, wantVersion)
 			}
 
 			previousRelationship := readRelationshipContract(t, filepath.Join(ModelsPath, "kubernetes", "v1.37.0-rc.0", "v1.0.0", "relationships", name))
