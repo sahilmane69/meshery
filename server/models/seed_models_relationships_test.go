@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -87,6 +88,94 @@ func TestSeededModelsRetainRelationships(t *testing.T) {
 			t.Errorf("model %q: seeded directory %q has %d relationship files, want at least %d", model, defDir, got, want)
 		}
 	}
+}
+
+// TestSeededKubernetesIngressRelationships guards issue #26613. Kubernetes
+// Kubernetes has many unrelated relationship files, so counting files
+// would not detect these three missing Ingress relationships. Assert that the
+// exact contracts exist in the version selected for seeding.
+func TestSeededKubernetesIngressRelationships(t *testing.T) {
+	seededDirs, err := GetModelDirectoryPaths(ModelsPath)
+	if err != nil {
+		t.Fatalf("GetModelDirectoryPaths(%q): %v", ModelsPath, err)
+	}
+
+	const model = "kubernetes"
+	needle := "/" + model + "/"
+	var defDir string
+	for _, dir := range seededDirs {
+		if strings.Contains(filepath.ToSlash(dir), needle) {
+			defDir = dir
+			break
+		}
+	}
+	if defDir == "" {
+		t.Fatalf("model %q has no seeded directory", model)
+	}
+
+	wantFiles := []string{
+		"edge-non-binding-network-ingress-defaultbackend.json",
+		"edge-non-binding-reference-ingress-ingressclass.json",
+		"edge-non-binding-reference-ingress-tls-secret.json",
+	}
+	wantVersion := filepath.Base(filepath.Dir(filepath.Clean(defDir)))
+	for _, name := range wantFiles {
+		t.Run(name, func(t *testing.T) {
+			seededRelationship := readRelationshipContract(t, filepath.Join(defDir, "relationships", name))
+			if got := relationshipModelVersion(t, seededRelationship); got != wantVersion {
+				t.Fatalf("seeded Kubernetes relationship model version = %q, want %q", got, wantVersion)
+			}
+
+			previousRelationship := readRelationshipContract(t, filepath.Join(ModelsPath, "kubernetes", "v1.37.0-rc.0", "v1.0.0", "relationships", name))
+			setRelationshipModelVersion(t, seededRelationship, relationshipModelVersion(t, previousRelationship))
+			if !reflect.DeepEqual(seededRelationship, previousRelationship) {
+				t.Errorf("seeded Kubernetes relationship %q does not preserve the v1.37.0-rc.0 contract", name)
+			}
+		})
+	}
+}
+
+func readRelationshipContract(t *testing.T, relationshipPath string) map[string]any {
+	t.Helper()
+	contents, err := os.ReadFile(relationshipPath)
+	if err != nil {
+		t.Fatalf("read relationship %q: %v", relationshipPath, err)
+	}
+	var relationship map[string]any
+	if err := json.Unmarshal(contents, &relationship); err != nil {
+		t.Fatalf("parse relationship %q: %v", relationshipPath, err)
+	}
+	return relationship
+}
+
+func relationshipModelVersion(t *testing.T, relationship map[string]any) string {
+	t.Helper()
+	model, ok := relationship["model"].(map[string]any)
+	if !ok {
+		t.Fatal("relationship has no model")
+	}
+	nestedModel, ok := model["model"].(map[string]any)
+	if !ok {
+		t.Fatal("relationship model has no nested model")
+	}
+	version, ok := nestedModel["version"].(string)
+	if !ok {
+		t.Fatal("relationship model has no version")
+	}
+	return version
+}
+
+func setRelationshipModelVersion(t *testing.T, relationship map[string]any, version string) {
+	t.Helper()
+	model, ok := relationship["model"].(map[string]any)
+	if !ok {
+		t.Fatal("relationship has no model")
+	}
+	nestedModel, ok := model["model"].(map[string]any)
+	if !ok {
+		t.Fatal("relationship model has no nested model")
+	}
+	nestedModel["version"] = version
 }
 
 func isPlainASCIIJSONFilename(name string) bool {
