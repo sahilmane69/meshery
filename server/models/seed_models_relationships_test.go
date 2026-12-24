@@ -91,7 +91,7 @@ func TestSeededModelsRetainRelationships(t *testing.T) {
 }
 
 // TestSeededKubernetesIngressRelationships guards issue #26613. Kubernetes
-// v1.38.0 already has many unrelated relationship files, so counting files
+// Kubernetes has many unrelated relationship files, so counting files
 // would not detect these three missing Ingress relationships. Assert that the
 // exact contracts exist in the version selected for seeding.
 func TestSeededKubernetesIngressRelationships(t *testing.T) {
