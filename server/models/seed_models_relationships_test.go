@@ -89,6 +89,58 @@ func TestSeededModelsRetainRelationships(t *testing.T) {
 	}
 }
 
+// TestSeededKubernetesIngressRelationships guards issue #26613. Kubernetes
+// v1.38.0 already has many unrelated relationship files, so counting files
+// would not detect these three missing Ingress relationships. Assert that the
+// exact contracts exist in the version selected for seeding.
+func TestSeededKubernetesIngressRelationships(t *testing.T) {
+	seededDirs, err := GetModelDirectoryPaths(ModelsPath)
+	if err != nil {
+		t.Fatalf("GetModelDirectoryPaths(%q): %v", ModelsPath, err)
+	}
+
+	const model = "kubernetes"
+	needle := "/" + model + "/"
+	var defDir string
+	for _, dir := range seededDirs {
+		if strings.Contains(filepath.ToSlash(dir), needle) {
+			defDir = dir
+			break
+		}
+	}
+	if defDir == "" {
+		t.Fatalf("model %q has no seeded directory", model)
+	}
+
+	wantFiles := []string{
+		"edge-non-binding-network-ingress-defaultbackend.json",
+		"edge-non-binding-reference-ingress-ingressclass.json",
+		"edge-non-binding-reference-ingress-tls-secret.json",
+	}
+	for _, name := range wantFiles {
+		contents, err := os.ReadFile(filepath.Join(defDir, "relationships", name))
+		if err != nil {
+			t.Errorf("seeded Kubernetes directory %q: read %q: %v", defDir, name, err)
+			continue
+		}
+
+		var relationship struct {
+			Model struct {
+				Model struct {
+					Version string `json:"version"`
+				} `json:"model"`
+			} `json:"model"`
+		}
+		if err := json.Unmarshal(contents, &relationship); err != nil {
+			t.Errorf("seeded Kubernetes relationship %q is invalid JSON: %v", name, err)
+			continue
+		}
+		if got, want := relationship.Model.Model.Version, "v1.38.0"; got != want {
+			t.Errorf("seeded Kubernetes relationship %q model version = %q, want %q", name, got, want)
+		}
+	}
+}
+
 func isPlainASCIIJSONFilename(name string) bool {
 	if !strings.HasSuffix(name, ".json") {
 		return false
